@@ -1,0 +1,1 @@
+"""Synthetic SentinelOps demo service."""

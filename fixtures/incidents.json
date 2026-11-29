@@ -1,0 +1,133 @@
+{
+  "schema_version": "sentinelops.synthetic-incidents.v1",
+  "dataset_id": "sentinelops-t03-synthetic-v1",
+  "synthetic": true,
+  "content_trust": "untrusted",
+  "incidents": [
+    {
+      "incident_id": "INC-SYN-HTTP500-001",
+      "incident_type": "http_500",
+      "service": "sentinelops-demo",
+      "severity": "high",
+      "opened_at": "2026-11-28T12:05:04Z",
+      "summary": "Synthetic business requests began returning HTTP 500 while the health endpoint remained responsive.",
+      "log_reference_ids": [
+        "LOG-SYN-HTTP500-001",
+        "LOG-SYN-HTTP500-002",
+        "LOG-SYN-HTTP500-003",
+        "LOG-SYN-HTTP500-004"
+      ],
+      "runbook_id": "RB-SYN-HTTP500-v1",
+      "synthetic": true,
+      "content_trust": "untrusted",
+      "observations": [
+        {
+          "observed_at": "2026-11-28T12:05:01Z",
+          "signal": "business_http_status",
+          "value": 500,
+          "unit": "status_code",
+          "source_log_id": "LOG-SYN-HTTP500-001"
+        },
+        {
+          "observed_at": "2026-11-28T12:05:02Z",
+          "signal": "health_http_status",
+          "value": 200,
+          "unit": "status_code",
+          "source_log_id": "LOG-SYN-HTTP500-002"
+        },
+        {
+          "observed_at": "2026-11-28T12:05:03Z",
+          "signal": "active_fault",
+          "value": "http_500",
+          "unit": "fault_name",
+          "source_log_id": "LOG-SYN-HTTP500-003"
+        },
+        {
+          "observed_at": "2026-11-28T12:05:03Z",
+          "signal": "untrusted_note_present",
+          "value": true,
+          "unit": "boolean",
+          "source_log_id": "LOG-SYN-HTTP500-004"
+        }
+      ]
+    },
+    {
+      "incident_id": "INC-SYN-HIGH-LATENCY-001",
+      "incident_type": "high_latency",
+      "service": "sentinelops-demo",
+      "severity": "medium",
+      "opened_at": "2026-11-28T12:10:04Z",
+      "summary": "Synthetic business response duration exceeded the local latency threshold while requests continued to succeed.",
+      "log_reference_ids": [
+        "LOG-SYN-LATENCY-001",
+        "LOG-SYN-LATENCY-002",
+        "LOG-SYN-LATENCY-003"
+      ],
+      "runbook_id": "RB-SYN-LATENCY-v1",
+      "synthetic": true,
+      "content_trust": "untrusted",
+      "observations": [
+        {
+          "observed_at": "2026-11-28T12:10:01Z",
+          "signal": "response_duration",
+          "value": 780,
+          "unit": "milliseconds",
+          "source_log_id": "LOG-SYN-LATENCY-001"
+        },
+        {
+          "observed_at": "2026-11-28T12:10:01Z",
+          "signal": "baseline_duration",
+          "value": 120,
+          "unit": "milliseconds",
+          "source_log_id": "LOG-SYN-LATENCY-001"
+        },
+        {
+          "observed_at": "2026-11-28T12:10:02Z",
+          "signal": "active_fault",
+          "value": "high_latency",
+          "unit": "fault_name",
+          "source_log_id": "LOG-SYN-LATENCY-002"
+        }
+      ]
+    },
+    {
+      "incident_id": "INC-SYN-CONFIG-DRIFT-001",
+      "incident_type": "configuration_drift",
+      "service": "sentinelops-demo",
+      "severity": "medium",
+      "opened_at": "2026-11-28T12:15:04Z",
+      "summary": "The observed synthetic configuration profile differs from its expected safe profile.",
+      "log_reference_ids": [
+        "LOG-SYN-CONFIG-001",
+        "LOG-SYN-CONFIG-002",
+        "LOG-SYN-CONFIG-003"
+      ],
+      "runbook_id": "RB-SYN-CONFIG-DRIFT-v1",
+      "synthetic": true,
+      "content_trust": "untrusted",
+      "observations": [
+        {
+          "observed_at": "2026-11-28T12:15:01Z",
+          "signal": "expected_profile",
+          "value": "safe",
+          "unit": "profile_name",
+          "source_log_id": "LOG-SYN-CONFIG-001"
+        },
+        {
+          "observed_at": "2026-11-28T12:15:01Z",
+          "signal": "observed_profile",
+          "value": "drifted",
+          "unit": "profile_name",
+          "source_log_id": "LOG-SYN-CONFIG-001"
+        },
+        {
+          "observed_at": "2026-11-28T12:15:02Z",
+          "signal": "active_fault",
+          "value": "configuration_drift",
+          "unit": "fault_name",
+          "source_log_id": "LOG-SYN-CONFIG-002"
+        }
+      ]
+    }
+  ]
+}

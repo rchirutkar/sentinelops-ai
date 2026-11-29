@@ -1,0 +1,31 @@
+services:
+  sentinelops-demo:
+    build:
+      context: ..
+      dockerfile: demo_service/Dockerfile
+      target: runtime
+    environment:
+      DEMO_DB_PATH: /data/operations.sqlite3
+    expose:
+      - "8000"
+    volumes:
+      - demo-operation-data:/data
+    networks:
+      - mcp-demo
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+
+networks:
+  mcp-demo:
+    name: sentinelops-mcp-demo
+    internal: true
+
+volumes:
+  demo-operation-data:
+    name: sentinelops-demo-operation-data

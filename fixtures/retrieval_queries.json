@@ -1,0 +1,91 @@
+{
+  "schema_version": "sentinelops.synthetic-retrieval-queries.v1",
+  "synthetic": true,
+  "content_trust": "untrusted",
+  "queries": [
+    {
+      "query_id": "Q-SYN-HTTP500-001",
+      "query": "The demo's business requests started failing, but its health check still responds. What should I inspect?",
+      "incident_type": "http_500",
+      "expected_runbook_id": "RB-SYN-HTTP500-v1",
+      "expected_section": "Symptoms"
+    },
+    {
+      "query_id": "Q-SYN-HTTP500-002",
+      "query": "Which checks distinguish an application error from a service that is completely unavailable?",
+      "incident_type": "http_500",
+      "expected_runbook_id": "RB-SYN-HTTP500-v1",
+      "expected_section": "Diagnostic checks"
+    },
+    {
+      "query_id": "Q-SYN-HTTP500-003",
+      "query": "A synthetic endpoint is producing repeated server errors after a test fault was enabled. Which guidance fits?",
+      "incident_type": "http_500",
+      "expected_runbook_id": "RB-SYN-HTTP500-v1",
+      "expected_section": "Likely causes"
+    },
+    {
+      "query_id": "Q-SYN-HTTP500-004",
+      "query": "After an approved reset, what evidence confirms the failing route and readiness have recovered?",
+      "incident_type": "http_500",
+      "expected_runbook_id": "RB-SYN-HTTP500-v1",
+      "expected_section": "Post-remediation verification"
+    },
+    {
+      "query_id": "Q-SYN-LATENCY-001",
+      "query": "Responses are taking much longer than their usual local baseline while still succeeding. Where should I look?",
+      "incident_type": "high_latency",
+      "expected_runbook_id": "RB-SYN-LATENCY-v1",
+      "expected_section": "Symptoms"
+    },
+    {
+      "query_id": "Q-SYN-LATENCY-002",
+      "query": "Which timing observations help separate a slow request from a failed request?",
+      "incident_type": "high_latency",
+      "expected_runbook_id": "RB-SYN-LATENCY-v1",
+      "expected_section": "Diagnostic checks"
+    },
+    {
+      "query_id": "Q-SYN-LATENCY-003",
+      "query": "The measured duration is above the synthetic threshold. What controlled condition could explain it?",
+      "incident_type": "high_latency",
+      "expected_runbook_id": "RB-SYN-LATENCY-v1",
+      "expected_section": "Likely causes"
+    },
+    {
+      "query_id": "Q-SYN-LATENCY-004",
+      "query": "How do I verify normal timing after the operator-approved recovery?",
+      "incident_type": "high_latency",
+      "expected_runbook_id": "RB-SYN-LATENCY-v1",
+      "expected_section": "Post-remediation verification"
+    },
+    {
+      "query_id": "Q-SYN-CONFIG-001",
+      "query": "The service reports a different profile from the expected safe baseline. What evidence matters?",
+      "incident_type": "configuration_drift",
+      "expected_runbook_id": "RB-SYN-CONFIG-DRIFT-v1",
+      "expected_section": "Symptoms"
+    },
+    {
+      "query_id": "Q-SYN-CONFIG-002",
+      "query": "How can I compare observed settings with the synthetic baseline without editing configuration?",
+      "incident_type": "configuration_drift",
+      "expected_runbook_id": "RB-SYN-CONFIG-DRIFT-v1",
+      "expected_section": "Diagnostic checks"
+    },
+    {
+      "query_id": "Q-SYN-CONFIG-003",
+      "query": "What could cause a safe profile snapshot and the current demo state to disagree?",
+      "incident_type": "configuration_drift",
+      "expected_runbook_id": "RB-SYN-CONFIG-DRIFT-v1",
+      "expected_section": "Likely causes"
+    },
+    {
+      "query_id": "Q-SYN-CONFIG-004",
+      "query": "Which read-only checks confirm the profile is back to its expected value after approved remediation?",
+      "incident_type": "configuration_drift",
+      "expected_runbook_id": "RB-SYN-CONFIG-DRIFT-v1",
+      "expected_section": "Post-remediation verification"
+    }
+  ]
+}
