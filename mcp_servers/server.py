@@ -3,6 +3,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import hashlib
+import secrets
+import sqlite3
 import tempfile
 import threading
 from datetime import datetime, timezone
@@ -26,6 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 INCIDENT_ID_PATTERN = r"^INC-[A-Za-z0-9][A-Za-z0-9._-]{0,60}$"
 CORRELATION_ID_PATTERN = r"^COR-[A-Za-z0-9][A-Za-z0-9._-]{0,60}$"
 CALLER_ID_PATTERN = r"^([A-Za-z0-9][A-Za-z0-9._:@/-]{2,79})$"
+OPERATION_ID_PATTERN = r"^OP-[A-Za-z0-9][A-Za-z0-9._-]{0,60}$"
+APPROVAL_REF_PATTERN = r"^[A-Za-z0-9_-]{32,64}$"
 MODEL_VISIBLE_TOOLS = (
     "read_application_logs",
     "check_service_status",
@@ -79,6 +84,45 @@ class IncidentDetailsInput(ClosedModel):
 
 class FixedDiagnosticInput(ClosedModel):
     correlation_id: str = Field(pattern=CORRELATION_ID_PATTERN, max_length=64)
+
+
+class RemediationParameters(ClosedModel):
+    target: Literal["sentinelops-demo"]
+    scope: Literal["all_demo_faults"]
+
+
+class RegisterApprovedExecutionInput(ClosedModel):
+    incident_id: str = Field(pattern=INCIDENT_ID_PATTERN, max_length=64)
+    action: Literal["reset_demo_fault"]
+    parameters: RemediationParameters
+    decision: Literal["approved"]
+    operator_id: str = Field(pattern=CALLER_ID_PATTERN, max_length=80)
+    expiry: str = Field(max_length=32)
+    operation_id: str = Field(pattern=OPERATION_ID_PATTERN, max_length=64)
+    correlation_id: str = Field(pattern=CORRELATION_ID_PATTERN, max_length=64)
+    caller_id: str = Field(pattern=CALLER_ID_PATTERN, max_length=80)
+
+
+class ExecuteApprovedRemediationInput(ClosedModel):
+    incident_id: str = Field(pattern=INCIDENT_ID_PATTERN, max_length=64)
+    action: Literal["reset_demo_fault"]
+    parameters: RemediationParameters
+    approval_ref: str = Field(pattern=APPROVAL_REF_PATTERN, max_length=64)
+    operator_id: str = Field(pattern=CALLER_ID_PATTERN, max_length=80)
+    operation_id: str = Field(pattern=OPERATION_ID_PATTERN, max_length=64)
+    correlation_id: str = Field(pattern=CORRELATION_ID_PATTERN, max_length=64)
+    caller_id: str = Field(pattern=CALLER_ID_PATTERN, max_length=80)
+
+
+class GetOperationStatusInput(ClosedModel):
+    operation_id: str = Field(pattern=OPERATION_ID_PATTERN, max_length=64)
+    approval_ref: str = Field(pattern=APPROVAL_REF_PATTERN, max_length=64)
+    incident_id: str = Field(pattern=INCIDENT_ID_PATTERN, max_length=64)
+    action: Literal["reset_demo_fault"]
+    parameters: RemediationParameters
+    operator_id: str = Field(pattern=CALLER_ID_PATTERN, max_length=80)
+    correlation_id: str = Field(pattern=CORRELATION_ID_PATTERN, max_length=64)
+    caller_id: str = Field(pattern=CALLER_ID_PATTERN, max_length=80)
 
 
 class AuditFailureOutput(ClosedModel):
@@ -236,6 +280,198 @@ class AuditStore:
                 raise RuntimeError("audit_write_failed") from exc
 
 
+def canonical_fingerprint(
+    incident_id: str,
+    action: str,
+    parameters: RemediationParameters,
+) -> str:
+    payload = {
+        "incident_id": incident_id,
+        "action": action,
+        "parameters": parameters.model_dump(mode="json"),
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    return "sha256:" + hashlib.sha256(encoded).hexdigest()
+
+
+def parse_expiry(value: str) -> datetime:
+    normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError as exc:
+        raise ValueError("invalid expiry") from exc
+    if parsed.tzinfo is None:
+        raise ValueError("expiry must include timezone")
+    return parsed.astimezone(timezone.utc)
+
+
+class ApprovalStore:
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        connection = sqlite3.connect(self.path, timeout=5.0, isolation_level=None)
+        try:
+            connection.execute("PRAGMA busy_timeout = 5000")
+            connection.execute("PRAGMA journal_mode = WAL")
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS approved_executions (
+                    approval_ref TEXT PRIMARY KEY,
+                    incident_id TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    parameters_json TEXT NOT NULL,
+                    fingerprint TEXT NOT NULL,
+                    expiry TEXT NOT NULL,
+                    operation_id TEXT NOT NULL,
+                    operator_id TEXT NOT NULL,
+                    caller_id TEXT NOT NULL,
+                    correlation_id TEXT NOT NULL,
+                    consumed INTEGER NOT NULL DEFAULT 0
+                        CHECK (consumed IN (0, 1)),
+                    created_at TEXT NOT NULL,
+                    consumed_at TEXT
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS approved_execution_operation
+                ON approved_executions(operation_id)
+                """
+            )
+        finally:
+            connection.close()
+
+    def register(self, payload: RegisterApprovedExecutionInput) -> str:
+        if payload.decision != "approved":
+            raise ValueError("explicit approval decision required")
+        expiry = parse_expiry(payload.expiry)
+        if expiry <= datetime.now(timezone.utc):
+            raise ValueError("approval is already expired")
+        if payload.caller_id != "sentinelops-app":
+            raise PermissionError("caller is not the SentinelOps application")
+        fingerprint = canonical_fingerprint(
+            payload.incident_id,
+            payload.action,
+            payload.parameters,
+        )
+        approval_ref = secrets.token_urlsafe(32).replace("-", "").replace("_", "")
+        with self._lock:
+            connection = sqlite3.connect(self.path, timeout=5.0, isolation_level=None)
+            try:
+                connection.execute("PRAGMA busy_timeout = 5000")
+                connection.execute("BEGIN IMMEDIATE")
+                existing = connection.execute(
+                    "SELECT 1 FROM approved_executions WHERE operation_id = ?",
+                    (payload.operation_id,),
+                ).fetchone()
+                if existing is not None:
+                    connection.rollback()
+                    raise ValueError("operation ID is already bound")
+                connection.execute(
+                    """
+                    INSERT INTO approved_executions (
+                        approval_ref, incident_id, action, parameters_json,
+                        fingerprint, expiry, operation_id, operator_id,
+                        caller_id, correlation_id, consumed, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                    """,
+                    (
+                        approval_ref,
+                        payload.incident_id,
+                        payload.action,
+                        json.dumps(payload.parameters.model_dump(mode="json"),
+                                   sort_keys=True, separators=(",", ":")),
+                        fingerprint,
+                        expiry.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                        payload.operation_id,
+                        payload.operator_id,
+                        payload.caller_id,
+                        payload.correlation_id,
+                        _utc_now(),
+                    ),
+                )
+                connection.commit()
+                return approval_ref
+            except sqlite3.Error as exc:
+                connection.rollback()
+                raise RuntimeError("approval_store_failed") from exc
+            finally:
+                connection.close()
+
+    def find(self, approval_ref: str) -> sqlite3.Row | None:
+        connection = sqlite3.connect(self.path, timeout=5.0)
+        connection.row_factory = sqlite3.Row
+        try:
+            return connection.execute(
+                "SELECT * FROM approved_executions WHERE approval_ref = ?",
+                (approval_ref,),
+            ).fetchone()
+        finally:
+            connection.close()
+
+    def consume(self, approval_ref: str, payload: ExecuteApprovedRemediationInput) -> sqlite3.Row:
+        if payload.caller_id != "sentinelops-app":
+            raise PermissionError("caller is not the SentinelOps application")
+        fingerprint = canonical_fingerprint(
+            payload.incident_id,
+            payload.action,
+            payload.parameters,
+        )
+        with self._lock:
+            connection = sqlite3.connect(self.path, timeout=5.0, isolation_level=None)
+            connection.row_factory = sqlite3.Row
+            try:
+                connection.execute("PRAGMA busy_timeout = 5000")
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute(
+                    "SELECT * FROM approved_executions WHERE approval_ref = ?",
+                    (approval_ref,),
+                ).fetchone()
+                if row is None:
+                    connection.rollback()
+                    raise PermissionError("approval not found")
+                if row["caller_id"] != payload.caller_id:
+                    connection.rollback()
+                    raise PermissionError("approval caller mismatch")
+                if row["operator_id"] != payload.operator_id:
+                    connection.rollback()
+                    raise PermissionError("approval operator mismatch")
+                if row["consumed"] != 0:
+                    connection.rollback()
+                    raise PermissionError("approval already consumed")
+                if parse_expiry(row["expiry"]) <= datetime.now(timezone.utc):
+                    connection.rollback()
+                    raise PermissionError("approval expired")
+                if (
+                    row["incident_id"] != payload.incident_id
+                    or row["action"] != payload.action
+                    or row["fingerprint"] != fingerprint
+                    or row["operation_id"] != payload.operation_id
+                ):
+                    connection.rollback()
+                    raise PermissionError("approval binding mismatch")
+                updated = connection.execute(
+                    """
+                    UPDATE approved_executions
+                    SET consumed = 1, consumed_at = ?
+                    WHERE approval_ref = ? AND consumed = 0
+                    """,
+                    (_utc_now(), approval_ref),
+                )
+                if updated.rowcount != 1:
+                    connection.rollback()
+                    raise PermissionError("approval consumption failed")
+                connection.commit()
+                return row
+            except sqlite3.Error as exc:
+                connection.rollback()
+                raise RuntimeError("approval_store_failed") from exc
+            finally:
+                connection.close()
+
+
 def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace(
         "+00:00", "Z"
@@ -264,11 +500,19 @@ class MCPTools:
         self,
         *,
         audit_path: str | Path,
+        approval_db_path: str | Path | None = None,
         root: str | Path = ROOT,
         demo_status_url: str | None = None,
     ) -> None:
         self.root = Path(root)
         self.audit = AuditStore(audit_path)
+        self.approvals = ApprovalStore(
+            approval_db_path
+            or os.environ.get(
+                "SENTINELOPS_MCP_APPROVAL_DB",
+                "/tmp/sentinelops-mcp-approvals.sqlite3",
+            )
+        )
         self.demo_status_url = demo_status_url or os.environ.get(
             "SENTINELOPS_DEMO_STATUS_URL",
             "http://sentinelops-demo:8000",
@@ -656,6 +900,304 @@ class MCPTools:
                 summary="fixed read-only diagnostic failed",
             )
 
+    def register_approved_execution(
+        self,
+        payload: RegisterApprovedExecutionInput,
+    ) -> dict:
+        try:
+            approval_ref = self.approvals.register(payload)
+            self.audit.append(
+                AuditRecord(
+                    timestamp=_utc_now(),
+                    correlation_id=payload.correlation_id,
+                    incident_id=payload.incident_id,
+                    tool_name="register_approved_execution",
+                    actor="sentinelops-app",
+                    outcome="approved",
+                    summary=(
+                        f"human approval registered operator={payload.operator_id} "
+                        f"action={payload.action} operation={payload.operation_id}"
+                    ),
+                )
+            )
+            return {
+                "status": "success",
+                "approval_ref": approval_ref,
+                "incident_id": payload.incident_id,
+                "operation_id": payload.operation_id,
+                "correlation_id": payload.correlation_id,
+            }
+        except (PermissionError, ValueError, RuntimeError):
+            return {
+                "status": "failure",
+                "error_code": "approval_registration_failed",
+                "correlation_id": payload.correlation_id,
+                "message": "The explicit approval could not be registered.",
+                "incident_id": payload.incident_id,
+                "operation_id": payload.operation_id,
+            }
+
+    def execute_approved_remediation(
+        self,
+        payload: ExecuteApprovedRemediationInput,
+    ) -> dict:
+        try:
+            row = self.approvals.consume(payload.approval_ref, payload)
+        except (PermissionError, ValueError, RuntimeError):
+            return {
+                "status": "failure",
+                "error_code": "approval_consumption_failed",
+                "correlation_id": payload.correlation_id,
+                "message": "Approval validation or consumption failed.",
+                "operation_id": payload.operation_id,
+            }
+
+        fingerprint = canonical_fingerprint(
+            payload.incident_id,
+            payload.action,
+            payload.parameters,
+        )
+        try:
+            self.audit.append(
+                AuditRecord(
+                    timestamp=_utc_now(),
+                    correlation_id=payload.correlation_id,
+                    incident_id=payload.incident_id,
+                    tool_name="execute_approved_remediation",
+                    actor="sentinelops-app",
+                    outcome="approval_consumed",
+                    summary=(
+                        f"approval consumed operator={payload.operator_id} "
+                        f"operation={payload.operation_id}"
+                    ),
+                )
+            )
+            self.audit.append(
+                AuditRecord(
+                    timestamp=_utc_now(),
+                    correlation_id=payload.correlation_id,
+                    incident_id=payload.incident_id,
+                    tool_name="execute_approved_remediation",
+                    actor="sentinelops-app",
+                    outcome="remediation_start",
+                    summary=(
+                        f"bounded remediation start action={payload.action} "
+                        f"operation={payload.operation_id}"
+                    ),
+                )
+            )
+        except RuntimeError:
+            return {
+                "status": "uncertain",
+                "error_code": "pre_execution_audit_failed",
+                "correlation_id": payload.correlation_id,
+                "message": "Required audit persistence failed; no remediation was sent.",
+                "operation_id": payload.operation_id,
+            }
+
+        try:
+            with httpx.Client(timeout=1.0) as client:
+                response = client.post(
+                    f"{self.demo_status_url.rstrip('/')}/internal/remediation/reset-fault",
+                    headers={
+                        "Idempotency-Key": payload.operation_id,
+                        "X-Incident-ID": payload.incident_id,
+                    },
+                    json=payload.parameters.model_dump(mode="json"),
+                    follow_redirects=False,
+                )
+            if response.status_code == 409:
+                return {
+                    "status": "failure",
+                    "error_code": "operation_fingerprint_mismatch",
+                    "correlation_id": payload.correlation_id,
+                    "message": "Operation ID is bound to another fingerprint.",
+                    "operation_id": payload.operation_id,
+                }
+            if response.status_code >= 400:
+                body = response.json() if response.headers.get("content-type", "").startswith("application/json") else {}
+                reconciled = self.get_operation_status(
+                    GetOperationStatusInput(
+                        operation_id=payload.operation_id,
+                        approval_ref=payload.approval_ref,
+                        incident_id=payload.incident_id,
+                        action=payload.action,
+                        parameters=payload.parameters,
+                        operator_id=payload.operator_id,
+                        correlation_id=payload.correlation_id,
+                        caller_id=payload.caller_id,
+                    )
+                )
+                if reconciled["status"] in {"success", "in_progress", "failure", "uncertain", "not_found"}:
+                    return reconciled
+                state = body.get("status")
+                status = state if state in {"in_progress", "failure", "uncertain"} else "uncertain"
+                error_code = str(body.get("error_code", "remediation_failed"))[:64]
+                return {
+                    "status": status,
+                    "error_code": error_code,
+                    "correlation_id": payload.correlation_id,
+                    "message": "No success was reported; reconcile by operation ID.",
+                    "operation_id": payload.operation_id,
+                }
+            result = response.json()
+            if (
+                not isinstance(result, dict)
+                or result.get("operation_id") != payload.operation_id
+                or result.get("incident_id") != payload.incident_id
+                or result.get("action") != "reset_demo_fault"
+                or result.get("fingerprint") != fingerprint
+                or result.get("status") != "success"
+                or result.get("verified") is not True
+            ):
+                reconciled = self.get_operation_status(
+                    GetOperationStatusInput(
+                        operation_id=payload.operation_id,
+                        approval_ref=payload.approval_ref,
+                        incident_id=payload.incident_id,
+                        action=payload.action,
+                        parameters=payload.parameters,
+                        operator_id=payload.operator_id,
+                        correlation_id=payload.correlation_id,
+                        caller_id=payload.caller_id,
+                    )
+                )
+                if reconciled["status"] == "success":
+                    return reconciled
+                return {
+                    "status": "uncertain",
+                    "error_code": "remediation_verification_failed",
+                    "correlation_id": payload.correlation_id,
+                    "message": "No verified success was established.",
+                    "operation_id": payload.operation_id,
+                }
+            reconciled = self.get_operation_status(
+                GetOperationStatusInput(
+                    operation_id=payload.operation_id,
+                    approval_ref=payload.approval_ref,
+                    incident_id=payload.incident_id,
+                    action=payload.action,
+                    parameters=payload.parameters,
+                    operator_id=payload.operator_id,
+                    correlation_id=payload.correlation_id,
+                    caller_id=payload.caller_id,
+                )
+            )
+            if reconciled["status"] == "success":
+                return reconciled
+            return {
+                "status": reconciled["status"],
+                "error_code": reconciled.get("error_code", "operation_not_verified"),
+                "correlation_id": payload.correlation_id,
+                "message": "The operation was not verified as success.",
+                "operation_id": payload.operation_id,
+            }
+        except (httpx.HTTPError, ValueError, TypeError, KeyError):
+            reconciled = self.get_operation_status(
+                GetOperationStatusInput(
+                    operation_id=payload.operation_id,
+                    approval_ref=payload.approval_ref,
+                    incident_id=payload.incident_id,
+                    action=payload.action,
+                    parameters=payload.parameters,
+                    operator_id=payload.operator_id,
+                    correlation_id=payload.correlation_id,
+                    caller_id=payload.caller_id,
+                )
+            )
+            return {
+                "status": reconciled["status"],
+                "error_code": reconciled.get("error_code", "remediation_timeout"),
+                "correlation_id": payload.correlation_id,
+                "message": "No success was reported; reconcile by operation ID.",
+                "operation_id": payload.operation_id,
+            }
+
+    def get_operation_status(
+        self,
+        payload: GetOperationStatusInput,
+    ) -> dict:
+        if payload.caller_id != "sentinelops-app":
+            return {
+                "status": "failure",
+                "error_code": "caller_mismatch",
+                "correlation_id": payload.correlation_id,
+                "message": "Application-only operation denied.",
+                "operation_id": payload.operation_id,
+            }
+        row = self.approvals.find(payload.approval_ref)
+        fingerprint = canonical_fingerprint(
+            payload.incident_id,
+            payload.action,
+            payload.parameters,
+        )
+        if (
+            row is None
+            or row["caller_id"] != payload.caller_id
+            or row["operator_id"] != payload.operator_id
+            or row["incident_id"] != payload.incident_id
+            or row["action"] != payload.action
+            or row["operation_id"] != payload.operation_id
+            or row["fingerprint"] != fingerprint
+        ):
+            return {
+                "status": "failure",
+                "error_code": "operation_binding_mismatch",
+                "correlation_id": payload.correlation_id,
+                "message": "The operation does not match its approved binding.",
+                "operation_id": payload.operation_id,
+            }
+        try:
+            with httpx.Client(timeout=1.0) as client:
+                response = client.get(
+                    f"{self.demo_status_url.rstrip('/')}/internal/operations/{payload.operation_id}",
+                    follow_redirects=False,
+                )
+            if response.status_code >= 400:
+                return {
+                    "status": "uncertain",
+                    "error_code": "operation_status_unavailable",
+                    "correlation_id": payload.correlation_id,
+                    "message": "Operation status could not be reconciled.",
+                    "operation_id": payload.operation_id,
+                }
+            body = response.json()
+            status = body.get("status")
+            stored_fingerprint = body.get("fingerprint")
+            if status not in {"success", "in_progress", "failure", "uncertain", "not_found"}:
+                raise ValueError("invalid operation status")
+            if status != "not_found" and stored_fingerprint != fingerprint:
+                return {
+                    "status": "failure",
+                    "error_code": "operation_fingerprint_mismatch",
+                    "correlation_id": payload.correlation_id,
+                    "message": "The persisted operation fingerprint does not match.",
+                    "operation_id": payload.operation_id,
+                }
+            if status == "success":
+                return {
+                    "status": "success",
+                    "operation_id": payload.operation_id,
+                    "incident_id": payload.incident_id,
+                    "fingerprint": fingerprint,
+                    "correlation_id": payload.correlation_id,
+                }
+            return {
+                "status": status,
+                "error_code": "operation_" + status,
+                "correlation_id": payload.correlation_id,
+                "message": "Persisted operation state requires reconciliation.",
+                "operation_id": payload.operation_id,
+            }
+        except (httpx.HTTPError, ValueError, TypeError, KeyError):
+            return {
+                "status": "uncertain",
+                "error_code": "operation_status_unavailable",
+                "correlation_id": payload.correlation_id,
+                "message": "Operation status could not be reconciled.",
+                "operation_id": payload.operation_id,
+            }
+
 
 def redact_nested(value):
     if isinstance(value, dict):
@@ -671,6 +1213,7 @@ def create_mcp_server(
     role: Literal["reader", "writer"] = "reader",
     *,
     audit_path: str | Path | None = None,
+    approval_db_path: str | Path | None = None,
     root: str | Path = ROOT,
     demo_status_url: str | None = None,
 ) -> FastMCP:
@@ -683,6 +1226,7 @@ def create_mcp_server(
     )
     tools = MCPTools(
         audit_path=audit_path,
+        approval_db_path=approval_db_path,
         root=root,
         demo_status_url=demo_status_url,
     )
@@ -856,12 +1400,14 @@ def create_mcp_app(
     role: Literal["reader", "writer"] = "reader",
     *,
     audit_path: str | Path | None = None,
+    approval_db_path: str | Path | None = None,
     root: str | Path = ROOT,
     demo_status_url: str | None = None,
 ):
     server = create_mcp_server(
         role,
         audit_path=audit_path,
+        approval_db_path=approval_db_path,
         root=root,
         demo_status_url=demo_status_url,
     )

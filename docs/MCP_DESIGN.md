@@ -19,6 +19,24 @@ base URL. Host/origin, caller identity, role, payload size, and closed input
 schemas are enforced. All tool responses are bounded and redacted. Audit JSONL
 writes are append-style and fail closed.
 
+## T07 Application-Only Lifecycle
+
+`register_approved_execution`, `execute_approved_remediation`, and
+`get_operation_status` remain Python/application-only MCP interfaces and are
+not registered model-visible tools.
+
+Registration stores only a cryptographically opaque approval reference in MCP
+private SQLite and binds it to the application caller, operator, incident,
+action, normalized parameters, expiry, canonical fingerprint, and stable operation
+ID. Execution atomically consumes the approval, writes consumption and start
+audits, and then calls the T02 demo `POST /internal/remediation/reset-fault`
+with the approved operation ID.
+
+Status reconciliation is read-only and bounded. It returns success only after
+matching the approved fingerprint and persisted demo success result. Other
+states are returned without automatically retrying or replacing the operation
+ID.
+
 ## Tool Contract Principles
 
 - JSON-typed inputs and outputs.

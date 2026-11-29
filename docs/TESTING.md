@@ -33,6 +33,15 @@ oversized model output, prompt-injection evidence, tool-call limits and invalid
 selection, provider unavailability, explicit deterministic fallback provenance,
 and absence of approval/remediation execution.
 
+## T07 Approval and Remediation Validation
+
+The focused T07 suite covers human approval/rejection presentation, expired
+approvals, exact incident/action/parameter/operator/caller binding, replay,
+concurrent consumption, audit-write failure, demo fingerprint mismatch,
+success reconciliation, in-progress/failure/uncertain/not-found states, and
+absence of automatic retry. Application-only names remain absent from MCP
+discovery and model-visible tool tests.
+
 ## Acceptance Test Priority
 
 - **P0:** Mandatory for the 16-hour core demonstration. These tests cover normal end-to-end behavior, human approval, bounded remediation, core audit fields, network isolation, and real-LLM evidence.

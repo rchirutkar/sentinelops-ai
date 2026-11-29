@@ -125,6 +125,23 @@ execute remediation, reconcile an operation, or emit an approval reference.
 The assessment may recommend `NO_SAFE_ACTION` or the fixed
 `reset_demo_fault` action as advice, but only a later authenticated human
 approval and application/T07 remediation lifecycle may execute it.
+
+## T07 Approval and Remediation Lifecycle
+
+The application presents the exact incident, action, parameters, and stable
+operation ID to an authenticated local operator. Rejecting creates no approval.
+Approving calls MCP's application-only registration interface, never an
+model-visible tool.
+
+MCP stores the private approval record and returns an opaque reference only to
+application code. Direct execution supplies the reference, exact binding, and
+authenticated operator/caller context. MCP atomically consumes the approval,
+persists consumption and remediation-start audit events, and then calls the
+fixed T02 demo endpoint.
+
+Success is reported only from matching persisted demo success and fingerprint
+status evidence. No uncertain, failure, in-progress, or not-found state creates
+a replacement operation ID or retries automatically.
 - Do not retry `not_found` unless reliable evidence establishes no state change; then reuse the original operation ID and exact fingerprint.
 - Serialize concurrent same-ID requests with database transaction locking.
 - The demo executes once for a new operation ID, returns existing state for an identical repeated request, rejects mismatched parameters, and locks concurrent same-ID requests.

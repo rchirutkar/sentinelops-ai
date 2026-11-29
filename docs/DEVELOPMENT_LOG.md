@@ -717,3 +717,67 @@ hosted-provider call is claimed.
   operation-ID creation, human approval, approval registration, consumption,
   remediation execution, verification, and reconciliation remain T07/T08/T09
   responsibilities.
+
+## 2026-11-29 — T07 Human Approval and Controlled Remediation
+
+**Status:** T07 is `DONE` after implementation and focused/full validation.
+T08 and later work were not started. T01 remains blocked and no inference claim
+is made.
+
+### Implemented
+
+- Added `app/approval.py` for application-side operator presentation,
+  explicit approval/rejection, stable operation-ID generation, and opaque
+  approval-reference handling.
+- Added private MCP SQLite approval storage with exact incident, action,
+  normalized parameters, canonical fingerprint, expiry, operation ID,
+  operator, and caller bindings.
+- Added application-only registration, atomic consumption, execution, and
+  read-only status reconciliation interfaces. None is registered as an MCP
+  tool and the agent has no access to them.
+- Execution calls only `reset_demo_fault` with exact target/scope parameters
+  and uses the approved operation ID as the demo idempotency key.
+- Required pre-execution audit writes occur after atomic approval consumption
+  and before the demo request. Audit failure blocks the request and leaves the
+  approval consumed.
+
+### Challenges and resolutions
+
+- The initial focused run found a Pydantic cross-module nested-model mismatch
+  in the application approval adapter. It was corrected to pass normalized
+  parameter dictionaries at the MCP model boundary.
+- The first run also treated the T05 application-only constant as a frozenset
+  in an assertion; the test now compares the actual set of names correctly.
+- The final focused T07 run passed 18 tests.
+
+### Validation evidence
+
+- T07 focused suite:
+  `docker run --rm --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=128m --user 10001:10001 sentinelops-mcp-test:local python -m pytest -q -p no:cacheprovider /app/tests/test_approval_remediation.py`
+  Result: **18 passed**, exit 0.
+- Full suite:
+  `docker run --rm --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=128m --user 10001:10001 sentinelops-mcp-test:local python -m pytest -q -p no:cacheprovider /app/tests`
+  Result: **85 passed**, 2 non-failing deprecation warnings, exit 0.
+- Pinned test image rebuild: exit 0.
+- `git diff --check`: passed after the final T07 implementation.
+
+### Limitations
+
+- Human authentication is a local-capstone operator identity abstraction, not
+  production-grade authentication.
+- Actual Compose network integration and app/MCP/demo reachability remain T09.
+- Stale `in_progress` recovery is reconciled rather than automatically resumed
+  in this implementation.
+
+### Concise demo walkthrough
+
+1. Investigate one synthetic HTTP 500 incident through T06.
+2. Present `reset_demo_fault` with
+   `target=sentinelops-demo`, `scope=all_demo_faults`, and the stable operation
+   ID to the authenticated local operator.
+3. Reject to change no state, or approve to register the opaque MCP approval.
+4. Execute through the application-only MCP interface once.
+5. MCP consumes the approval, persists consumption/start audits, and calls the
+   T02 bounded reset endpoint.
+6. Reconcile by the original operation ID/fingerprint and report success,
+   failure, in-progress, uncertain, or not-found. Never retry automatically.

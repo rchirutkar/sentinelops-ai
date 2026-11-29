@@ -127,6 +127,25 @@ arbitrary URL, or arbitrary network destination is implemented. Network
 isolation and the complete two-container authorization boundary remain T09
 scope and must not be claimed as T05 evidence.
 
+## T07 Human Approval and Remediation
+
+The T07 application presentation service requires an authenticated local operator
+identity and creates a stable operation ID before presenting the exact incident,
+action, and normalized parameters. Approval and rejection are explicit application
+methods; the agent and model cannot call them or supply operator identity.
+
+The MCP container owns a private SQLite approval store. It binds the incident,
+action, normalized parameters, canonical fingerprint, expiry, operation ID,
+operator ID, application caller, and opaque approval reference. Approval
+consumption is atomic and single-use.
+
+Remediation execution is application-only and never registered as an MCP tool.
+MCP records consumption and remediation-start audit events before calling the
+bounded demo reset endpoint. A required audit-write failure leaves approval
+consumed and prevents the remediation request. Uncertain, in-progress, failure,
+and mismatch outcomes are reconciled through the same operation ID and
+fingerprint without automatic retry or replacement operation-ID generation.
+
 ## Audit Records
 
 Audit records must include:
