@@ -25,6 +25,14 @@ T05 validation is pinned to Python 3.12.16, FastMCP/MCP 1.30.0, FastAPI
 inside disposable Docker test images. Compose integration, public endpoint
 absence, and full app/MCP/demo network isolation remain T09.
 
+## T06 Agent Validation
+
+The T06 focused suite covers successful synthetic investigation, RAG evidence
+integration, Reader-only MCP usage, strict assessment validation, malformed and
+oversized model output, prompt-injection evidence, tool-call limits and invalid
+selection, provider unavailability, explicit deterministic fallback provenance,
+and absence of approval/remediation execution.
+
 ## Acceptance Test Priority
 
 - **P0:** Mandatory for the 16-hour core demonstration. These tests cover normal end-to-end behavior, human approval, bounded remediation, core audit fields, network isolation, and real-LLM evidence.

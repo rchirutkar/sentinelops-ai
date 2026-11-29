@@ -657,3 +657,63 @@ responses and audit summaries contain no raw approval or remediation capability.
   production-grade authentication. T09 must establish the Compose network
   boundary before that control can be treated as isolated.
 - T07 approval/remediation and T08 reporting remain unimplemented.
+
+## 2026-11-29 — T06 Agent Orchestration
+
+**Status:** T06 is `DONE` after implementation and focused/full validation. T07
+and later tasks were not started. T01 remains blocked; no Ollama inference or
+hosted-provider call is claimed.
+
+### Implemented
+
+- Added `agents/orchestrator.py` with a single bounded incident investigation
+  orchestrator. The workflow validates a known synthetic incident ID, calls the
+  five approved Reader MCP tools, retrieves local RAG passages, and returns a
+  strict `IncidentAssessment` Pydantic model.
+- Added `app/providers.py` with a provider protocol, an explicitly configured
+  localhost-only Ollama implementation, and an explicit deterministic fallback
+  implementation. Provider provenance is retained and fallback output is labelled
+  exactly `DETERMINISTIC_FALLBACK`.
+- Added read-only tool allow-list enforcement, a hard five-call limit, a
+  ten-second workflow-duration limit, 20 KB prompt/result bounds, MCP response
+  bounds, secret redaction, prompt-injection quarantine, and source/citation
+  validation against collected evidence.
+- Added no-remediation guardrails: application-only MCP names are rejected and
+  the orchestrator has no execution, approval, shell, process, Docker, or
+  arbitrary-network operation.
+
+### Challenges and resolutions
+
+- A focused test initially found that standalone invalid-tool calls were
+  evaluated against a zero workflow start time and incorrectly exceeded the
+  duration guard. The deadline check now ignores standalone calls before
+  `investigate()` starts and invalid-tool checks are performed before deadline
+  and call-limit checks.
+- Evidence and provider-output provenance required separate boundaries. MCP
+  and RAG text is sanitized and marked untrusted before provider prompts; strict
+  assessment validation additionally rejects unsupported evidence source IDs
+  and runbook citations.
+
+### Validation evidence
+
+- T06 focused suite:
+  `docker run --rm --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=128m --user 10001:10001 sentinelops-mcp-test:local python -m pytest -q -p no:cacheprovider /app/tests/test_agent_orchestration.py`
+  Result: **13 passed**, exit 0.
+- Full suite:
+  `docker run --rm --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=128m --user 10001:10001 sentinelops-mcp-test:local python -m pytest -q -p no:cacheprovider /app/tests`
+  Result: **67 passed**, 2 non-failing deprecation warnings, exit 0.
+- The test image and runtime dependencies remain pinned to T05/T01 values.
+  No model download, hosted provider call, AWS, Terraform, or package
+  installation was performed.
+
+### Limitations and lessons
+
+- A real Ollama call is supported by the provider implementation but was not
+  verified; T01 remains blocked and no inference success is claimed.
+- The provider abstraction implements the allowed local Ollama and deterministic
+  paths. Hosted-provider integration remains out of scope and is not silently
+  activated.
+- The orchestrator provides evidence and remediation advice only. Stable
+  operation-ID creation, human approval, approval registration, consumption,
+  remediation execution, verification, and reconciliation remain T07/T08/T09
+  responsibilities.

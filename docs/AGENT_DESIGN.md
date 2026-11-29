@@ -55,3 +55,21 @@ It must not approve or consume approval, bypass MCP permissions, generate unrest
 - Operator rejection: terminal `REJECTED`; no remediation is executed.
 - Policy or authorization denial: terminal `DENIED`; no remediation is executed.
 - Uncertain remediation or reconciliation outcome: terminal `UNCERTAIN`; use the existing operation-status reconciliation rules and do not create or retry with a new operation ID.
+
+## T06 MVP Orchestrator
+
+T06 implements one application-side investigation capability rather than a
+multi-agent framework. It accepts a known synthetic incident ID, validates it,
+and uses at most five bounded read-only MCP calls:
+`get_incident_details`, `read_application_logs`, `search_runbooks`,
+`check_service_status`, and `run_fixed_diagnostic`.
+
+The orchestrator also uses the existing local RAG index for cited runbook
+passages. It marks retrieved evidence as untrusted, redacts sensitive text,
+caps tool calls and workflow duration, and rejects unknown application-only or
+arbitrary tool names.
+
+The provider interface has an explicitly configured Ollama implementation and
+an explicitly enabled deterministic fallback implementation. No hosted provider
+is silently selected. Provider and fallback provenance are retained in the
+structured assessment.

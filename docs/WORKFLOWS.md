@@ -113,6 +113,18 @@ Replay, expiry, wrong-action, wrong-incident, wrong-parameter, and reused approv
 - Mount demo SQLite on a Docker named volume and enforce a unique `operation_id`.
 - Use two demo transactions: first insert/commit `in_progress`, then commit fault-state plus `success` together.
 - Reconcile `success`, `in_progress`, `failure`, `uncertain`, and `not_found` states through the read-only operation-status endpoint.
+
+## T06 Investigation Boundary
+
+T06 completes evidence collection and assessment only. It calls only
+`get_incident_details`, `read_application_logs`, `search_runbooks`,
+`check_service_status`, and `run_fixed_diagnostic`.
+
+It does not generate or accept approval, register approved execution,
+execute remediation, reconcile an operation, or emit an approval reference.
+The assessment may recommend `NO_SAFE_ACTION` or the fixed
+`reset_demo_fault` action as advice, but only a later authenticated human
+approval and application/T07 remediation lifecycle may execute it.
 - Do not retry `not_found` unless reliable evidence establishes no state change; then reuse the original operation ID and exact fingerprint.
 - Serialize concurrent same-ID requests with database transaction locking.
 - The demo executes once for a new operation ID, returns existing state for an identical repeated request, rejects mismatched parameters, and locks concurrent same-ID requests.
