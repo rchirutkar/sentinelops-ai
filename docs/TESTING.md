@@ -51,6 +51,27 @@ T09 Compose validation covers resolved Compose networks and ports, three-service
 startup and health, internal app-to-MCP and MCP-to-demo communication,
 app-to-demo isolation, and real demo-container restart with operation persistence.
 
+## T10 Final P0 Evidence
+
+| Area | Result | Evidence |
+|---|---|---|
+| Demo health | PASS | `docker compose ps` and smoke health polling |
+| RAG retrieval | PASS | 15 passages indexed; HTTP 500 runbook retrieved |
+| MCP initialization/tool discovery | PASS | Five approved tools discovered |
+| Agent investigation | PASS | 13 T06 tests plus smoke MCP incident lookup |
+| Strict assessment output | PASS | Pydantic assessment tests |
+| Deterministic fallback | PASS | `DETERMINISTIC_FALLBACK`, `real_llm=false` |
+| Human approval/rejection | PASS | 18 T07 tests and smoke rejection/approval |
+| Single-use replay | PASS | T07 replay tests |
+| Controlled remediation | PASS | Fixed reset and persisted success |
+| Operation status/idempotency | PASS | Repeated status/fingerprint evidence |
+| Audit failure | PASS | T07 audit-failure test blocks execution |
+| Uncertain no retry | PASS | T07 uncertain-state tests |
+| Incident report | PASS | 6 T08 report tests |
+| Compose isolation | PASS | Two-network script and app/demo DNS isolation |
+| Container restart | PASS | Operation remained `success` after demo restart |
+| Real Ollama inference | NOT VERIFIED | T01 remains blocked; no model call claimed |
+
 ## Acceptance Test Priority
 
 - **P0:** Mandatory for the 16-hour core demonstration. These tests cover normal end-to-end behavior, human approval, bounded remediation, core audit fields, network isolation, and real-LLM evidence.

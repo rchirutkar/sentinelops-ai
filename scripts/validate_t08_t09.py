@@ -33,11 +33,24 @@ def main() -> None:
     assert "ports" not in services["sentinelops-mcp"]
     assert "ports" not in services["sentinelops-demo"]
 
-    ps = run(["docker", "compose", "ps", "--format", "json"])
-    for line in ps.splitlines():
-        if line.strip():
-            service = json.loads(line)
-            assert "healthy" in str(service.get("Health", "")).lower()
+    for container in (
+        "sentinelops-ai-sentinelops-app-1",
+        "sentinelops-ai-sentinelops-mcp-1",
+        "sentinelops-ai-sentinelops-demo-1",
+    ):
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            result = subprocess.run(
+                ["docker", "inspect", "--format", "{{.State.Health.Status}}", container],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            if result.returncode == 0 and result.stdout.strip() == "healthy":
+                break
+            time.sleep(2)
+        else:
+            raise RuntimeError(container + " did not become healthy")
 
     app_probe = run(
         [

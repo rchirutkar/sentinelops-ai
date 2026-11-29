@@ -43,3 +43,44 @@ The exact commands are provisional until implementation.
 - Do not describe fallback output as a successful LLM response.
 - If real-LLM inference is unavailable during the rehearsal, record the blocker and arrange a successful real-LLM demonstration before declaring the capstone complete.
 - Fallback must not bypass human approval, MCP authorization, or remediation verification.
+
+## Repeatable T10/T11 Smoke
+
+Run:
+
+```bash
+python scripts/smoke_demo.py
+```
+
+The script starts or updates the three-service local Compose stack, waits for
+health, verifies MCP discovery and RAG, prints an explicitly labelled
+deterministic assessment, activates a synthetic HTTP 500 fault, demonstrates
+rejection without reset, registers and executes one explicit demo approval,
+and prints the persisted operation state and bounded report.
+
+Expected key outputs:
+
+- `HEALTH=PASS app,mcp,demo`
+- MCP discovery includes all five Reader tools.
+- `provider: DETERMINISTIC_FALLBACK`
+- `REJECTED=PASS NO_REMEDIATION=no reset sent`
+- Persisted status is `success` with operation ID `OP-DEMO-T10-001`.
+- The report contains no opaque approval reference.
+
+Recovery:
+
+```bash
+docker compose down
+docker compose up -d --build
+python scripts/smoke_demo.py
+```
+
+To remove test-only named volumes:
+
+```bash
+docker compose down -v
+```
+
+This rehearsal uses synthetic incidents only. T01 Ollama inference is not
+claimed, header identity is MVP-only, and application-only HTTP remediation
+integration remains deferred.

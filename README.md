@@ -4,7 +4,9 @@ Agentic AI DevSecOps Automation Platform for local-first incident investigation 
 
 ## Project Status
 
-Documentation and planning baseline complete; implementation awaiting review and approval.
+T02-T09 implementation milestones are pushed. T10 final P0 validation and T11
+repeatable demo preparation are complete. T01 Ollama inference remains blocked;
+real-LLM success is not claimed.
 
 ## Capstone Goal
 
@@ -59,21 +61,24 @@ Feature branches -> UAT -> Prod.
 
 All changes must be reviewed and tested before merging.
 
-This repository is currently on `feature/docs-foundation`. Documentation changes do not implement application code or infrastructure.
+This repository is currently on `feature/docs-foundation`. T02-T11 implementation
+and validation milestones are tracked in `TASK_PLANNER.md`; T01 Ollama inference
+remains blocked and no AWS resources are provisioned.
 
 ## Authoritative Repository Structure
 
 | Path | Responsibility | Status |
 |---|---|---|
-| `app/` | FastAPI orchestrator/API, workflow, reporting, and RAG library integration | Planned |
-| `demo_service/` | Separate FastAPI service with synthetic faults | Planned |
-| `agents/` | Workflow roles and optional future specialist modules | Planned |
-| `mcp_servers/` | One MCP server and allow-listed tools | Planned |
-| `rag/` | Runbooks, ingestion, SQLite retrieval, and evaluation fixtures | Planned |
+| `app/` | FastAPI orchestrator/API, workflow, reporting, and RAG library integration | T06-T09 implemented |
+| `demo_service/` | Separate FastAPI service with synthetic faults | T02 implemented |
+| `agents/` | Workflow roles and optional future specialist modules | T06 implemented |
+| `mcp_servers/` | One MCP server and allow-listed tools | T05/T07 implemented |
+| `rag/` | Runbooks, ingestion, SQLite retrieval, and evaluation fixtures | T04 implemented |
 | `skills/` | Optional reusable bounded agent capabilities | Deferred |
-| `scripts/` | Setup and demo smoke helpers | Planned |
-| `tests/` | Unit, integration, E2E, and negative tests | Planned |
+| `scripts/` | Setup and demo smoke helpers | T09/T11 implemented |
+| `tests/` | Unit, integration, E2E, and negative tests | T02-T10 implemented |
 | `infrastructure/terraform/` | Future AWS sandbox documentation/configuration | Documentation only; configuration not implemented |
 | `docs/` | Architecture and implementation planning | Implemented documentation |
 
-Implemented in this phase means documentation only. Application source code, MCP implementation, RAG implementation, Terraform configuration, and AWS resources are absent.
+Use `python scripts/smoke_demo.py` for the local deterministic fallback demo.
+The script requires Docker Compose. No model download or hosted provider is used.

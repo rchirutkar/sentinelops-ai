@@ -829,3 +829,33 @@ scope. T10 and later work remain blocked.
 - Application-only HTTP registration/execution routes were not network-integrated.
   T09 verifies app-to-MCP read access and existing T07 unit behavior.
 - Ollama inference remains unverified; T10/T11 remain open.
+
+## 2026-11-29 — T10 P0 Validation and T11 Demo Readiness
+
+**Status:** T10 and T11 are `DONE` for the deterministic local fallback rehearsal.
+Real Ollama inference remains blocked under T01. T12 or later work was not started.
+
+### Validation evidence
+
+- Pinned full test suite: **91 passed**, 2 non-failing deprecation warnings,
+  exit 0.
+- T09 executable validation:
+  `python scripts/validate_t08_t09.py`
+  Result: `T09_COMPOSE_VALIDATION=PASS`.
+- Repeatable demo:
+  `python scripts/smoke_demo.py`
+  Result: `DEMO_PASS=PASS`.
+- Smoke output verified five-tool MCP discovery, RAG retrieval, deterministic
+  fallback labelling, synthetic fault activation, rejection without reset,
+  explicit approval, successful fixed reset, persisted success status, and the
+  bounded report shape.
+- Demo operation `OP-DEMO-T10-001` remained `success` after container restart
+  and its exact SHA-256 fingerprint remained unchanged.
+
+### Known limitations
+
+- T01 Ollama inference remains BLOCKED; no real-LLM success is claimed.
+- Header-based local caller identity is MVP-only, not production-grade.
+- Application-only HTTP remediation integration remains deferred.
+- No AWS deployment was performed.
+- Host app-port availability was not fully verified across the environment.
