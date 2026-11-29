@@ -62,3 +62,17 @@ Workflow states: `RECEIVED -> CLASSIFIED -> INVESTIGATING -> AWAITING_APPROVAL -
 Operation states are separate from workflow states. Demo operation lifecycle states are `success`, `in_progress`, `failure`, `uncertain`, and `not_found`. They are reconciled through the read-only operation-status path and must not be reused as workflow state labels.
 
 Failures stop retries after a configured bound, preserve the last evidence, create an audit event, and allow no automatic consequential operation.
+
+## T08/T09 Integration
+
+T08 adds a bounded Pydantic report model that combines the T06 assessment,
+T07 human decision, operation outcome, and verification state. Successful
+reports require persisted verified success; rejected and uncertain outcomes
+remain explicitly distinguished.
+
+T09 uses `compose.yaml` with `app-mcp` shared by app/MCP and `mcp-demo`
+shared by MCP/demo. MCP and demo remediation endpoints have no host port.
+The app publishes only loopback port 8080 in the declared Compose config;
+actual host-binding availability is environment-dependent and was not fully
+verified by the container probe. MCP and demo are non-root/read-only with
+dropped capabilities and named SQLite volumes.

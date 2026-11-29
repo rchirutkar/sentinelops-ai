@@ -15,6 +15,7 @@ CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "/app/tests/test_
 
 FROM base AS runtime
 RUN useradd --uid 10001 --create-home sentinelops
+RUN mkdir -p /data && chown 10001:10001 /data
 COPY mcp_servers /app/mcp_servers
 COPY rag /app/rag
 COPY fixtures /app/fixtures

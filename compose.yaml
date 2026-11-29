@@ -1,0 +1,99 @@
+services:
+  sentinelops-app:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    environment:
+      SENTINELOPS_MCP_URL: http://sentinelops-mcp:8000/mcp
+      SENTINELOPS_MCP_CALLER_ID: sentinelops-app
+    ports:
+      - "127.0.0.1:8080:8000"
+    networks:
+      - app-mcp
+    depends_on:
+      sentinelops-mcp:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  sentinelops-mcp:
+    build:
+      context: .
+      dockerfile: mcp_servers/Dockerfile
+      target: runtime
+    environment:
+      SENTINELOPS_MCP_ROLE: reader
+      SENTINELOPS_DEMO_STATUS_URL: http://sentinelops-demo:8000
+      SENTINELOPS_MCP_APPROVAL_DB: /data/approvals.sqlite3
+    volumes:
+      - mcp-approval-data:/data
+    networks:
+      app-mcp:
+        aliases:
+          - sentinelops-mcp
+      mcp-demo:
+        aliases:
+          - sentinelops-mcp
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s=socket.socket(); s.settimeout(2); s.connect(('127.0.0.1',8000)); s.close()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  sentinelops-demo:
+    build:
+      context: .
+      dockerfile: demo_service/Dockerfile
+      target: runtime
+    environment:
+      DEMO_DB_PATH: /data/operations.sqlite3
+    expose:
+      - "8000"
+    volumes:
+      - demo-operation-data:/data
+    networks:
+      - mcp-demo
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+networks:
+  app-mcp:
+    name: sentinelops-app-mcp
+    internal: true
+  mcp-demo:
+    name: sentinelops-mcp-demo
+    internal: true
+
+volumes:
+  mcp-approval-data:
+  demo-operation-data:

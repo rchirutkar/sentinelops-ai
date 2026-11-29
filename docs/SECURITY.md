@@ -146,6 +146,17 @@ consumed and prevents the remediation request. Uncertain, in-progress, failure,
 and mismatch outcomes are reconciled through the same operation ID and
 fingerprint without automatic retry or replacement operation-ID generation.
 
+## T08/T09 Integration Boundary
+
+Incident reports redact sensitive evidence and never contain opaque approval
+references or internal credentials. Success is permitted only with persisted
+verified operation success.
+
+Compose isolates app and demo on separate networks: app and MCP share
+`app-mcp`; MCP and demo share `mcp-demo`. MCP and demo have no host-published
+ports and MCP has no Docker socket. Host-based header identity remains a local
+MVP limitation, not production-grade authentication.
+
 ## Audit Records
 
 Audit records must include:

@@ -42,6 +42,15 @@ success reconciliation, in-progress/failure/uncertain/not-found states, and
 absence of automatic retry. Application-only names remain absent from MCP
 discovery and model-visible tool tests.
 
+## T08/T09 Integration Validation
+
+T08 report tests cover verified success, rejection, failure, uncertain outcome,
+not-executed state, sensitive-data exclusion, and output bounds.
+
+T09 Compose validation covers resolved Compose networks and ports, three-service
+startup and health, internal app-to-MCP and MCP-to-demo communication,
+app-to-demo isolation, and real demo-container restart with operation persistence.
+
 ## Acceptance Test Priority
 
 - **P0:** Mandatory for the 16-hour core demonstration. These tests cover normal end-to-end behavior, human approval, bounded remediation, core audit fields, network isolation, and real-LLM evidence.

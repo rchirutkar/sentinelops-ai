@@ -781,3 +781,51 @@ is made.
    T02 bounded reset endpoint.
 6. Reconcile by the original operation ID/fingerprint and report success,
    failure, in-progress, uncertain, or not-found. Never retry automatically.
+
+## 2026-11-29 — T08 Reporting and T09 Compose Isolation
+
+**Status:** T08 is `DONE`; T09 is `DONE` at the tested internal integration
+scope. T10 and later work remain blocked.
+
+### Implemented
+
+- Added bounded Pydantic incident reports in `app/report.py`.
+- Reports distinguish approved, rejected, failed, uncertain and not-executed
+  outcomes and never claim success without persisted verified success.
+- Added report evidence redaction and 20 KB output bounds.
+- Added `compose.yaml` for app/MCP/demo with two internal networks, named demo
+  operation and MCP approval volumes, health checks, no Docker socket, and
+  non-root/read-only runtime settings.
+- Added the minimal FastAPI app entrypoint in `app/main.py`.
+
+### Validation evidence
+
+- T08 focused report suite: **6 passed**, exit 0.
+- Docker Compose config: exit 0.
+- Stack startup: app, MCP, and demo reached healthy.
+- Application-to-MCP Streamable HTTP initialization/discovery/call passed.
+- MCP-to-demo health passed.
+- Application-to-demo direct name lookup failed with DNS name resolution
+  unavailable, confirming direct app/demo reachability was absent.
+- Operation `OP-T09-RESTART-001` remained `success` after an actual demo
+  container restart and named-volume persistence.
+- Executable `scripts/validate_t08_t09.py`: `T09_COMPOSE_VALIDATION=PASS`,
+  covering configured services/ports, app-to-MCP socket reachability,
+  app-to-demo name isolation, and MCP-to-demo health.
+
+### Challenges and resolutions
+
+- MCP startup initially failed because the named approval volume was root-owned.
+  The MCP runtime now creates `/data` and assigns UID 10001 ownership.
+- Report redaction initially left `Bearer` credentials behind after replacing
+  the authorization prefix; pattern order was corrected to remove bearer values
+  first.
+
+### Limitations
+
+- Header-based local caller identity is not production-grade authentication.
+- The host app port mapping was configured in Compose config but not observed
+  as an active binding during this environment check.
+- Application-only HTTP registration/execution routes were not network-integrated.
+  T09 verifies app-to-MCP read access and existing T07 unit behavior.
+- Ollama inference remains unverified; T10/T11 remain open.
