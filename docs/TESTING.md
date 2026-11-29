@@ -12,6 +12,19 @@
 - LLM: real local-provider run, fallback labeling, and no silent hosted fallback.
 - Resilience: MCP unavailable, retrieval empty, model unavailable.
 
+## T05 MCP Validation
+
+The T05 focused suite covers MCP tool discovery, protocol initialization,
+successful read-only invocation, unknown-tool rejection, invalid and oversized
+closed-schema inputs, role/tool visibility, read-only behavior, untrusted
+content handling, bounded/redacted output, timeout failures, audit recording,
+authorization headers, and absence of application-only or remediation tools.
+
+T05 validation is pinned to Python 3.12.16, FastMCP/MCP 1.30.0, FastAPI
+0.165.0, Uvicorn 0.54.0, Pydantic 2.14.4, HTTPX 0.29.0, and pytest 9.2.0
+inside disposable Docker test images. Compose integration, public endpoint
+absence, and full app/MCP/demo network isolation remain T09.
+
 ## Acceptance Test Priority
 
 - **P0:** Mandatory for the 16-hour core demonstration. These tests cover normal end-to-end behavior, human approval, bounded remediation, core audit fields, network isolation, and real-LLM evidence.

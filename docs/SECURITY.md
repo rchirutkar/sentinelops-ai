@@ -113,6 +113,20 @@ MCP outputs are bounded and redacted, and tool responses plus retrieved content 
 
 Remediation must not execute if any policy validation, approval validation, authorization check, audit recording prerequisite, or approval consumption operation fails. The workflow must preserve the incident evidence and audit the rejection or failure accurately.
 
+## T05 Security Baseline
+
+The T05 implementation adds fixed read-only MCP tools with Pydantic closed
+schemas, Reader role visibility, caller/role HTTP headers, 1 MiB payload limits,
+1-second fixed demo-status HTTP timeouts, bounded response sizes, secret
+redaction, and append-style audit writes that fail closed. The fixed diagnostic
+sets `state_changed=false` and exposes no state-changing argument.
+
+Application-only approval and remediation names are absent from every MCP tool
+manager. No shell, process, Docker socket, host filesystem passthrough,
+arbitrary URL, or arbitrary network destination is implemented. Network
+isolation and the complete two-container authorization boundary remain T09
+scope and must not be claimed as T05 evidence.
+
 ## Audit Records
 
 Audit records must include:

@@ -541,3 +541,119 @@ Minimal implementation sequence, for a separately authorized T05:
 This review changed no application code and did not start T05. T02 is `DONE`;
 no package installs, model downloads, AWS, or Terraform actions were
 performed.
+
+## 2026-11-29 — T05 MCP Server Implementation
+
+**Status:** implementation complete; stopped for human review. T05 is
+`IN_REVIEW`. T06 and later tasks were not started.
+
+### Implemented
+
+- Added one FastMCP 1.30.0 Streamable HTTP server in
+  `mcp_servers/server.py`, with Reader tool registration for
+  `read_application_logs`, `check_service_status`, `search_runbooks`,
+  `get_incident_details`, and `run_fixed_diagnostic`.
+- Added closed Pydantic inputs, identifier formats, numeric bounds, bounded
+  local fixture/runbook access, one fixed demo status URL allow-list, response
+  bounds, secret redaction, caller/role middleware, payload limits, and
+  append-style JSONL audit failures.
+- Added pinned MCP container dependencies and test/runtime Docker targets.
+- Deliberately did not implement `create_incident_report`; report assembly
+  belongs to T08. No approval or remediation implementation was added:
+  `register_approved_execution`, `execute_approved_remediation`, and
+  `get_operation_status` are absent from MCP tool discovery and dispatch.
+
+### Errors, root causes, and resolutions
+
+- The first focused run found 6 failures caused by incorrect regex replacement
+  syntax in `redact_sensitive`. Patterns with capture groups used `\1` as a
+  replacement string, producing `re.error: invalid group reference`. The
+  function was corrected to use callback replacements that preserve the
+  sensitive-field prefix and replace only the value with `[REDACTED]`.
+- A second focused run passed after rebuilding the pinned test image.
+- The protocol test initially used an internal readiness probe against MCP
+  itself; it was retained only as server readiness logic and did not weaken
+  caller/role authorization.
+
+### Validation evidence
+
+- Pinned MCP test image build: exit 0.
+- MCP runtime image build: exit 0.
+- Focused T05 suite: **15 passed**, exit 0.
+- Full suite: **52 passed**, exit 0, with existing FastAPI/Starlette deprecation
+  warning and an MCP 1.30 deprecation warning for the legacy client helper name.
+- Internal-network Docker smoke: MCP initialization, five-tool discovery,
+  successful incident lookup, and unknown-tool rejection all passed. No host
+  port was published.
+- Docker runtime start was validated as a container image; Compose integration
+  and app/MCP/demo isolation remain T09 and are not claimed here.
+- `git diff --check` remains to be run at final review.
+
+### Security coverage
+
+Tests cover unknown tools and application-only names, closed/oversized inputs,
+role/caller authorization, read-only behavior, untrusted content, output bounds,
+redaction, timeouts, audit records, and no unintended remediation state change.
+The fixed demo status HTTP call has a 1-second timeout and allow-list. MCP
+responses and audit summaries contain no raw approval or remediation capability.
+
+### Limitations and lessons
+
+- T05 does not implement authentication beyond the approved local caller/role
+  headers; a production identity mechanism remains out of scope.
+- Approval registration, atomic consumption, private approval SQLite, exact
+  human approval binding, remediation execution, and operation reconciliation
+  remain T07.
+- Report assembly remains T08.
+- Compose internal network enforcement, host-port absence, app/MCP/demo
+  reachability, and actual container restart evidence remain T09.
+- T01 Ollama inference remains blocked and no LLM behavior is claimed.
+
+## 2026-11-29 — T05 Targeted Acceptance Fixes
+
+**Status:** T05 is `DONE` after human acceptance. No T06 or later work was started.
+
+### Implemented fixes
+
+- Verified that pinned FastMCP 1.30.0 supports `structured_output=True` and
+  exposes `output_schema` metadata derived from function return annotations.
+  All five model-visible tools now use Pydantic return unions and
+  `structured_output=True`; protocol-level tool discovery exposes
+  `outputSchema`.
+- Added closed success/failure output models with bounded strings, nested
+  objects, fixed identifiers, and list limits for logs, runbooks, incidents,
+  status, and fixed diagnostics.
+- Added a pre-operation audit guard to all five read-only tools. A required
+  audit write now returns `audit_write_failed` and the tool does not call its
+  log, runbook, fixture, or demo-status operation.
+- Added a mismatched-role test proving that a caller using `writer` against a
+  Reader MCP server receives HTTP 403 and no tool behavior occurs.
+
+### Validation evidence
+
+- Pinned MCP test-image rebuild: exit 0.
+- Targeted audit-failure evidence:
+  `docker run --rm --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=128m --user 10001:10001 sentinelops-mcp-test:local python -m pytest -q -p no:cacheprovider /app/tests/test_mcp_server.py::test_audit_write_failure_blocks_status_operation`
+  Result: **1 passed**, exit 0. The test replaces the audit writer with a
+  failing implementation and replaces the status HTTP client with a sentinel
+  that records any call. It asserts `protected_calls == []`, proving the
+  protected status operation did not execute, not merely that an error was returned.
+- Focused MCP suite:
+  `docker run --rm --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=128m --user 10001:10001 sentinelops-mcp-test:local python -m pytest -q -p no:cacheprovider /app/tests/test_mcp_server.py`
+  Result: **17 passed**, 1 MCP client deprecation warning, exit 0.
+- Full suite:
+  `docker run --rm --network none --read-only --tmpfs /tmp:rw,noexec,nosuid,size=128m --user 10001:10001 sentinelops-mcp-test:local python -m pytest -q -p no:cacheprovider /app/tests`
+  Result: **54 passed**, 2 warnings, exit 0.
+- `git diff --check`: exit 0.
+
+### Lessons and remaining limitations
+
+- FastMCP 1.30.0 uses `structured_output=True` plus a Pydantic return
+  annotation; return-type annotation alone does not prove protocol exposure.
+- Audit append failures are now blocked before protected read operations.
+  Post-operation audit failures remain an append-style audit limitation and
+  are not used to claim tamper-evident storage.
+- Header/role authentication remains local MVP caller metadata, not
+  production-grade authentication. T09 must establish the Compose network
+  boundary before that control can be treated as isolated.
+- T07 approval/remediation and T08 reporting remain unimplemented.

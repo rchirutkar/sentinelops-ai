@@ -1,5 +1,24 @@
 # MCP Design
 
+## T05 Implementation Status
+
+T05 implements the pinned FastMCP 1.30.0 Streamable HTTP server in
+`mcp_servers/server.py`. The Reader server registers only
+`read_application_logs`, `check_service_status`, `search_runbooks`,
+`get_incident_details`, and `run_fixed_diagnostic`. `create_incident_report`
+is intentionally deferred to the reporting implementation in T08.
+
+The application-only names `register_approved_execution`,
+`execute_approved_remediation`, and `get_operation_status` are not registered
+and cannot be called as MCP tools in T05. Approval state and remediation
+remain T07 responsibilities; T05 provides no partial approval or remediation
+implementation.
+
+The server binds fixed synthetic/local sources and one allow-listed demo status
+base URL. Host/origin, caller identity, role, payload size, and closed input
+schemas are enforced. All tool responses are bounded and redacted. Audit JSONL
+writes are append-style and fail closed.
+
 ## Tool Contract Principles
 
 - JSON-typed inputs and outputs.
