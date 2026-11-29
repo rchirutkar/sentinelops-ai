@@ -41,6 +41,8 @@ Demonstrate a bounded end-to-end workflow that can:
 - [Security](docs/SECURITY.md)
 - [Testing](docs/TESTING.md)
 - [Demo Guide](docs/DEMO_GUIDE.md)
+- [Execution, Testing, Debugging & Integration Guide](docs/EXECUTION_AND_INTEGRATION_GUIDE.md)
+- [Next Phase Recommendations](docs/NEXT_PHASE_RECOMMENDATIONS.md)
 - [Terraform Scope](docs/TERRAFORM_SCOPE.md)
 
 ## Confirmed Development Strategy

@@ -22,6 +22,14 @@ Task sequencing follows M1 -> M2 -> M3 -> M4 -> M5 -> M6: T01 establishes implem
 | T10 | P0 | Implement reusable grouped P0 test suites and run mandatory E2E/security validation | 1.5h | T02, T03, T04, T05, T06, T07, T08, T09 | tests/ | Every P0 behavior in `docs/TESTING.md` is covered by grouped reusable suites; separate test functions are not required for every acceptance-test row. Suites cover approval lifecycle, authorization, audit ordering, idempotency/reconciliation, remediation uncertainty, real/fallback LLM behavior, and the mandatory E2E workflow. P1 hardening cases may be grouped or deferred, but P0 safety requirements are complete. | `pytest -q`; lint/type checks; grouped P0 suite and smoke script | DONE | Final pinned full suite passed 91 tests. T09 executable validation passed. Repeatable smoke demo passed health, MCP discovery, RAG, fallback, rejection, approval, remediation and persisted status. Real Ollama inference remains NOT VERIFIED under T01. |
 | T11 | P0 | Rehearse the demo and capture evidence | 1h | T09, T10 | scripts/, docs/ | Repeatable 10-minute demo has real-LLM evidence and a clearly labeled fallback rehearsal | Demo smoke script | DONE | `python scripts/smoke_demo.py` passed with deterministic fallback labelled `DETERMINISTIC_FALLBACK`. A real Ollama run is not claimed; T01 remains BLOCKED. The repeatable procedure and recovery instructions are in `docs/DEMO_GUIDE.md`. |
 
+## Future Work Reference
+
+T01-T11 remain complete or explicitly blocked as recorded above. Future
+integration and deployment recommendations are described separately in
+[Next Phase Recommendations](docs/NEXT_PHASE_RECOMMENDATIONS.md) and
+[Execution, Testing, Debugging & Integration Guide](docs/EXECUTION_AND_INTEGRATION_GUIDE.md).
+This reference does not reopen or change the status of completed tasks.
+
 ## T01 Validation Evidence (2026-11-28)
 
 T01 remains **BLOCKED**: container and MCP transport compatibility passed, but the required bounded Ollama inference could not be established or repeated. T02 implementation was separately authorized while T01 remained blocked; see T02 Validation Evidence below.
